@@ -1,0 +1,10 @@
+allowed_capabilities:
+  - llm.invoke
+  - file.write
+  - file.move
+  - file.delete
+  - exec.command
+daily_limit: 10.0
+monthly_limit: 100.0
+per_request_limit: 0.5
+permit_ttl_seconds: 60.0

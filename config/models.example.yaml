@@ -1,0 +1,22 @@
+# Illustrative prices only: replace with current provider pricing before use.
+models:
+  local_qwen:
+    provider: ollama
+    model_id: qwen3-coder:latest
+    tier: local
+    cost_per_1k_input: 0.0
+    cost_per_1k_output: 0.0
+    base_url: http://localhost:11434
+  cloud_default:
+    provider: openai_compat
+    model_id: gpt-4.1-mini
+    tier: cloud
+    cost_per_1k_input: 0.0004
+    cost_per_1k_output: 0.0016
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+  offline_demo:
+    provider: fake
+    model_id: offline-demo
+    tier: local
+    enabled: false

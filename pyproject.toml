@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aica-orchestrator"
+version = "0.1.0"
+description = "AI Execution Governance & Hybrid Routing Kernel"
+requires-python = ">=3.11"
+license = "MIT"
+readme = "README.md"
+dependencies = ["pydantic>=2.10", "httpx>=0.28", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+server = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
+litellm = ["litellm>=1.60"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# Keep all test artifacts inside the checkout.
+addopts = "--basetemp=.pytest_tmp"
+asyncio_default_fixture_loop_scope = "function"
