@@ -1,5 +1,9 @@
 # aica-orchestrator
 
+[![CI](https://github.com/ryu-daehyun82/aica-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/ryu-daehyun82/aica-orchestrator/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11+-blue.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 **AI Execution Governance & Hybrid Routing Kernel.** A library-first Python core for signed permits, bounded budget reservations, idempotent inference, guarded local operations and local-to-cloud model routing.
 
 **AI 실행 통제 및 하이브리드 라우팅 커널.** 서명 허가, 예산 예약, 멱등 추론, 로컬 작업 보호와 로컬→클라우드 모델 라우팅을 제공하는 Python 라이브러리입니다.
@@ -129,5 +133,14 @@ Containers share the host kernel and rely on a trusted local runtime, image and 
 단위 테스트는 argv, permit·경로·감사 차단과 timeout 정리를 mock으로 확인합니다. `live_docker` 3건은 실제 컨테이너의 stdout, 루트·작업공간 쓰기 차단, 외부 네트워크 차단을 검사하며 Docker 미설치/데몬 미기동이면 skip합니다. GitHub Actions의 `docker-sandbox` job은 `ubuntu-latest`에서 Docker 확인과 이미지 pull 후 실제 테스트를 실행하도록 구성했습니다. 구성 추가만으로 CI 실행 성공을 주장하지 않습니다.
 
 실제 모델·단가·성능 측정 없이 절감률이나 지연 벤치마크를 주장하지 않습니다. 기본 테스트는 합성 키, 임시 DB, FakeProvider 및 HTTP MockTransport를 사용하며 Python 3.11/3.12 CI에서 live marker를 제외합니다. Live 검증은 위 명령으로 별도 실행하고 통과·실패·skip을 구분해야 합니다. 외부 클라우드 모델, 선택 LiteLLM, 다른 컨테이너 런타임과 다중 호스트 운영은 별도 검증 대상입니다.
+
+## Related Projects / 관련 프로젝트
+
+| Repository | Role |
+|---|---|
+| [`dev-verify-core`](https://github.com/ryu-daehyun82/dev-verify-core) | AI coding verification core engine (AST, FTS5 RAG, LogicIR, approval gates) |
+| [`dev-verify-cli`](https://github.com/ryu-daehyun82/dev-verify-cli) | Local append-only verification CLI with frozen test oracles and hash-chained SQLite ledger |
+| [`llm-safety-guard`](https://github.com/ryu-daehyun82/llm-safety-guard) | Multi-layer LLM safety guards, constitution policy engine, WriteGate and Context Trust Gate |
+| [`hallucination-cure`](https://github.com/ryu-daehyun82/hallucination-cure) | Evidence-bound three-valued (`TRUE` / `FALSE` / `UNKNOWN`) claim verification gate |
 
 MIT © AICA Contributors.
