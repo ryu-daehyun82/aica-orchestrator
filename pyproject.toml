@@ -23,6 +23,10 @@ where = ["src"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "live_ollama: tests against a running local Ollama instance",
+    "live_docker: tests requiring a working Docker daemon",
+]
 # Keep all test artifacts inside the checkout.
 addopts = "--basetemp=.pytest_tmp"
 asyncio_default_fixture_loop_scope = "function"

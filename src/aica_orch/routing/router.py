@@ -4,6 +4,7 @@ from __future__ import annotations
 from aica_orch.routing.providers import (FakeProvider, LLMProvider, LLMRequest, LLMResponse,
                                          LiteLLMAdapter, OllamaAdapter, OpenAICompatAdapter)
 from aica_orch.routing.registry import ModelRegistry
+from aica_orch.security.exec_audit import redact
 
 
 class RoutingError(RuntimeError):
@@ -43,5 +44,6 @@ class ModelRouter:
             try:
                 return await provider.complete(request)
             except Exception as exc:
-                last_error = exc
+                # Preserve useful diagnostics without retaining an unsafe upstream traceback.
+                last_error = RoutingError(redact(str(exc)))
         raise RoutingError("No model completed the inference request") from last_error

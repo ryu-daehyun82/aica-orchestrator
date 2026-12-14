@@ -9,6 +9,7 @@ import time
 from typing import Any, Protocol
 import httpx
 from aica_orch.routing.registry import ModelSpec
+from aica_orch.security.exec_audit import redact
 
 
 @dataclass(frozen=True)
@@ -53,18 +54,43 @@ def messages(request: LLMRequest) -> list[dict[str, str]]:
     return result
 
 
+class ProviderError(RuntimeError):
+    """Safe provider failure without credentials, response bodies or raw URLs."""
+
+
 class _HTTPAdapter:
-    def __init__(self, spec: ModelSpec, *, client: httpx.AsyncClient | None = None, timeout: float = 60.0):
-        self.spec, self.client, self.timeout = spec, client, timeout
+    def __init__(self, spec: ModelSpec, *, client: httpx.AsyncClient | None = None, timeout: float | None = None):
+        self.spec, self.client = spec, client
+        self.timeout = spec.timeout_seconds if timeout is None else timeout
+        if isinstance(self.timeout, bool) or not math.isfinite(self.timeout) or self.timeout <= 0:
+            raise ValueError("Provider timeout must be finite and positive")
+
+    async def _request(self, method: str, url: str, *, payload: dict | None = None,
+                       headers: dict | None = None) -> dict:
+        try:
+            if self.client is not None:
+                response = await self.client.request(method, url, json=payload, headers=headers, timeout=self.timeout)
+            else:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    response = await client.request(method, url, json=payload, headers=headers)
+            response.raise_for_status()
+            data = response.json()
+        except httpx.HTTPStatusError as exc:
+            # Raw exceptions can contain credential-bearing URLs; do not retain their traceback chain.
+            raise ProviderError(redact(f"Provider HTTP request failed (status {exc.response.status_code})")) from None
+        except httpx.RequestError as exc:
+            raise ProviderError(redact(f"Provider network request failed ({type(exc).__name__})")) from None
+        except ValueError:
+            raise ProviderError("Provider returned invalid JSON") from None
+        if not isinstance(data, dict):
+            raise ProviderError("Provider returned a non-object JSON response")
+        return data
 
     async def _post(self, url: str, payload: dict, headers: dict | None = None) -> dict:
-        if self.client is not None:
-            response = await self.client.post(url, json=payload, headers=headers, timeout=self.timeout)
-        else:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(url, json=payload, headers=headers)
-        response.raise_for_status()
-        return response.json()
+        return await self._request("POST", url, payload=payload, headers=headers)
+
+    async def _get(self, url: str, headers: dict | None = None) -> dict:
+        return await self._request("GET", url, headers=headers)
 
     def _result(self, text: str, input_tokens: int, output_tokens: int, start: float) -> LLMResponse:
         cost = (input_tokens * self.spec.cost_per_1k_input + output_tokens * self.spec.cost_per_1k_output) / 1000
@@ -73,24 +99,59 @@ class _HTTPAdapter:
 
 
 class OpenAICompatAdapter(_HTTPAdapter):
-    async def complete(self, request: LLMRequest) -> LLMResponse:
-        base = self.spec.base_url or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1"
+    def _base(self) -> str:
+        return (self.spec.base_url or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+
+    def _headers(self) -> dict[str, str]:
         key = os.getenv(self.spec.api_key_env or "OPENAI_API_KEY", "")
+        return {"Authorization": "Bearer " + key} if key else {}
+
+    async def health_check(self) -> bool:
+        try:
+            await self._get(self._base() + "/models", self._headers())
+            return True
+        except ProviderError:
+            return False
+
+    async def complete(self, request: LLMRequest) -> LLMResponse:
         start = time.perf_counter()
-        data = await self._post(base.rstrip("/") + "/chat/completions", {
+        data = await self._post(self._base() + "/chat/completions", {
             "model": self.spec.model_id, "messages": messages(request),
             "max_tokens": request.max_tokens, "temperature": request.temperature,
-        }, {"Authorization": "Bearer " + key} if key else {})
-        usage = data.get("usage", {})
-        return self._result(data["choices"][0]["message"]["content"],
-                            usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0), start)
+        }, self._headers())
+        usage = data.get("usage") or {}
+        if not isinstance(usage, dict):
+            raise ProviderError("Provider returned invalid usage")
+        try:
+            content = data["choices"][0]["message"].get("content")
+        except (KeyError, IndexError, TypeError, AttributeError):
+            raise ProviderError("Provider returned invalid choices") from None
+        return self._result(content if isinstance(content, str) else "",
+                            usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, start)
 
 
 class OllamaAdapter(_HTTPAdapter):
+    def _base(self) -> str:
+        return (self.spec.base_url or os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434").rstrip("/")
+
+    async def list_models(self) -> list[str]:
+        data = await self._get(self._base() + "/api/tags")
+        models = data.get("models")
+        if not isinstance(models, list):
+            raise ProviderError("Ollama returned an invalid model list")
+        return [model["name"] for model in models if isinstance(model, dict)
+                and isinstance(model.get("name"), str) and model["name"]]
+
+    async def health_check(self) -> bool:
+        try:
+            await self.list_models()
+            return True
+        except ProviderError:
+            return False
+
     async def complete(self, request: LLMRequest) -> LLMResponse:
-        base = self.spec.base_url or os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434"
         start = time.perf_counter()
-        data = await self._post(base.rstrip("/") + "/api/chat", {
+        data = await self._post(self._base() + "/api/chat", {
             "model": self.spec.model_id, "messages": messages(request), "stream": False,
             "options": {"num_predict": request.max_tokens, "temperature": request.temperature},
         })
