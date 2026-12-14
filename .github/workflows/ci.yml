@@ -26,12 +26,30 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[server,dev]"
       - name: Run unit, integration, and security hygiene tests
-        run: pytest -v
+        run: pytest -v -m "not live_docker and not live_ollama"
       - name: Run offline quickstart examples
         run: |
           python examples/01_library_quickstart.py
           python examples/02_hybrid_routing_demo.py
           python examples/03_permit_guard_demo.py
+
+  docker-sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[server,dev]"
+      - name: Require Docker daemon and prepare image
+        run: |
+          docker info
+          docker pull python:3.11-slim
+      - name: Verify real container isolation
+        run: pytest -v -m live_docker
 
   secret-scan:
     runs-on: ubuntu-latest

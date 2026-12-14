@@ -1,0 +1,19 @@
+# Install the selected model first, or replace model_id with a local chat model.
+# Local usage costs are zero here; this does not measure energy or hardware costs.
+models:
+  ollama_native:
+    provider: ollama
+    model_id: gemma3:4b
+    tier: local
+    base_url: http://localhost:11434
+    timeout_seconds: 180
+    cost_per_1k_input: 0.0
+    cost_per_1k_output: 0.0
+  ollama_compat:
+    provider: openai_compat
+    model_id: qwen2.5:7b-instruct
+    tier: local
+    base_url: http://localhost:11434/v1
+    timeout_seconds: 180
+    cost_per_1k_input: 0.0
+    cost_per_1k_output: 0.0

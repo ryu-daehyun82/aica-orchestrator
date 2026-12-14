@@ -17,6 +17,7 @@ class ModelSpec(BaseModel):
     cost_per_1k_output: float = Field(default=0.0, ge=0)
     base_url: str | None = None
     api_key_env: str | None = None
+    timeout_seconds: float = Field(default=60.0, gt=0)
     enabled: bool = True
     task_types: tuple[str, ...] = ()
 
