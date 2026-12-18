@@ -23,7 +23,7 @@ async def ollama_endpoint():
                                         base_url=base, timeout_seconds=3))
     try:
         models = await discovery.list_models()
-    except ProviderError as exc:
+    except (ProviderError, OSError) as exc:
         pytest.skip(f"Ollama unavailable or inaccessible: {exc}")
     return base, models
 
@@ -89,7 +89,8 @@ async def test_live_openai_compat_health_and_response(live_spec):
     spec = live_spec.model_copy(update={"name": "live-compat", "provider": "openai_compat",
                                         "base_url": live_spec.base_url + "/v1"})
     adapter = OpenAICompatAdapter(spec)
-    assert await adapter.health_check()
+    if not await adapter.health_check():
+        pytest.skip("Ollama OpenAI-compatible /v1 endpoint unavailable")
     response = await adapter.complete(LLMRequest("Follow the system response rule.",
                                                 context="Reply with exactly AICA_COMPAT_OK and no other text.", max_tokens=32))
     assert response.text.strip() == "AICA_COMPAT_OK"
